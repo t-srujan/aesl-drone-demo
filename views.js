@@ -51,7 +51,7 @@ function vOverview(){
 
 function vLine(id){
   const L=lineOf(id);if(!L)return vNotFound();
-  crumbs([['Overview','overview'],[L.name]]);
+  crumbs([['Lines','lines'],[L.name]]);
   const ts=TOWERS.filter(t=>t.line===id),c=cur().filter(f=>f.line===id);
   main.innerHTML=head(L.stage,`Line ${esc(L.name)}`,`${ts.length} towers. ${c.filter(openish).length} open defects after the latest visit.`)+
   `<div class="grid g-73"><section class="panel"><div class="panel-h"><h2>Line map</h2>${legend}</div><div class="panel-b">${geoMap({hlLine:id})}</div></section>
@@ -59,15 +59,15 @@ function vLine(id){
   <section class="panel"><div class="panel-h"><h2>Towers</h2></div>${towerTable(ts)}</section>`;
   chartBar('c1',VISITS.map(v=>v.label),[{label:'Critical',data:VISITS.map(V=>F.filter(f=>f.line===id&&f.visit===V.n&&confirmed(f)&&sev(f)==='Critical').length),k:'crit'},{label:'Non-critical',data:VISITS.map(V=>F.filter(f=>f.line===id&&f.visit===V.n&&confirmed(f)&&sev(f)!=='Critical').length),k:'muted'}],false,true);
 }
-function towerTable(ts){
-  return`<div class="tblwrap"><table><thead><tr><th>Tower</th><th>Type</th><th>Stage</th><th>Imagery</th><th class="num">Open</th><th class="num">Critical</th><th class="num">In review</th><th class="num">Closed</th></tr></thead><tbody>`+
-  ts.map(T=>{const c=cur().filter(f=>f.tower===T.id),o=c.filter(openish);return`<tr class="click" data-href="#tower-${T.slug}"><td><span style="display:inline-block;width:9px;height:9px;background:${towerColor(T.id)};margin-right:8px;transform:rotate(45deg)"></span><a href="#tower-${T.slug}">${T.id}</a></td><td class="small">${T.type}</td><td class="small">${T.stage}</td><td class="small">${isOnb(T.id)?'<span class="tag auto">Onboarded</span>':'<span class="muted">Not onboarded</span>'}</td><td class="num">${o.length}</td><td class="num" style="${o.some(f=>sev(f)==='Critical')?'color:var(--crit);font-weight:600':''}">${o.filter(f=>sev(f)==='Critical').length}</td><td class="num">${c.filter(pending).length}</td><td class="num">${c.filter(f=>f.status==='Closed').length}</td></tr>`}).join('')+`</tbody></table></div>`}
+function towerTable(ts,{line=false}={}){
+  return`<div class="tblwrap"><table><thead><tr><th>Tower</th>${line?'<th>Line</th>':''}<th>Type</th><th>Stage</th><th>Imagery</th><th class="num">Open</th><th class="num">Critical</th><th class="num">In review</th><th class="num">Closed</th></tr></thead><tbody>`+
+  ts.map(T=>{const c=cur().filter(f=>f.tower===T.id),o=c.filter(openish);return`<tr class="click" data-href="#tower-${T.slug}"><td><span style="display:inline-block;width:9px;height:9px;background:${towerColor(T.id)};margin-right:8px;transform:rotate(45deg)"></span><a href="#tower-${T.slug}">${T.id}</a></td>${line?`<td class="small"><a href="#line-${T.line}" style="color:inherit">${esc(lineOf(T.line).name)}</a></td>`:''}<td class="small">${T.type}</td><td class="small">${T.stage}</td><td class="small">${isOnb(T.id)?'<span class="tag auto">Onboarded</span>':'<span class="muted">Not onboarded</span>'}</td><td class="num">${o.length}</td><td class="num" style="${o.some(f=>sev(f)==='Critical')?'color:var(--crit);font-weight:600':''}">${o.filter(f=>sev(f)==='Critical').length}</td><td class="num">${c.filter(pending).length}</td><td class="num">${c.filter(f=>f.status==='Closed').length}</td></tr>`}).join('')+`</tbody></table></div>`}
 
 let towerVisit={};
 function vTower(slug){
   const T=Tslug[slug];if(!T)return vNotFound();
   const L=lineOf(T.line),v=towerVisit[T.id]||CUR,real=T.id===REAL;
-  crumbs([['Overview','overview'],[L.name,'line-'+L.id],[T.id]]);
+  crumbs([['Towers','towers'],[L.name,'line-'+L.id],[T.id]]);
   const list=F.filter(f=>f.tower===T.id&&f.visit===v&&enabled(f)).sort((a,b)=>sevOrder[sev(a)]-sevOrder[sev(b)]||b.conf-a.conf);
   const types=[...new Set(F.filter(f=>f.tower===T.id).map(f=>f.type))].sort((a,b)=>sevOrder[sevOf(a)]-sevOrder[sevOf(b)]);
   const o=STATE.onb.find(x=>x.id===T.id);
@@ -326,6 +326,28 @@ function vAnalytics(){
   main.querySelectorAll('.clu').forEach(b=>b.onclick=()=>{cType=+b.dataset.t;route()});
 }
 
+/* ---------- Lines: open defects per line and the defect types driving them ---------- */
+function vLines(){
+  crumbs([['Lines']]);
+  const c=cur();
+  main.innerHTML=head(`Latest · ${CV.label}`,'Transmission lines','Open defects per line on the latest visit, and the defect types driving them. Open a line for its map, visit trend and towers.')+
+  `<div class="grid g2">${LINES.map(L=>{const l=c.filter(f=>f.line===L.id&&confirmed(f)),o=l.filter(openish),agg={};l.forEach(f=>agg[f.type]=(agg[f.type]||0)+1);
+    const top=Object.entries(agg).sort((a,b)=>b[1]-a[1]).slice(0,5),mx=top.length?top[0][1]:1;
+    return`<section class="panel"><div class="panel-h"><div><h3><a href="#line-${L.id}">${esc(L.name)}</a></h3><p class="small muted">${TOWERS.filter(t=>t.line===L.id).length} towers · ${L.stage}</p></div><div class="chips"><span class="chip st-Open">${o.length} open</span><span class="chip sev-Critical">${o.filter(f=>sev(f)==='Critical').length} critical</span><span class="chip st-Pendingreview">${c.filter(f=>f.line===L.id&&pending(f)).length} in review</span><span class="chip st-Closed">${l.filter(f=>f.status==='Closed').length} closed</span></div></div>
+    <div class="panel-b grid" style="gap:10px"><span class="label">Top 5 defect types</span>${top.length?top.map(([t,n])=>`<a href="#defect-${t}" style="color:inherit;text-decoration:none;display:grid;grid-template-columns:minmax(0,1fr) 56px;gap:10px;align-items:center"><div style="display:grid;gap:4px;min-width:0"><span class="small">${esc(DTn[t].name)}</span><div class="bar"><i style="width:${n/mx*100}%"></i></div></div><span class="tnum small" style="text-align:right">${n} twr</span></a>`).join(''):'<p class="small muted">No confirmed defects on the latest visit.</p>'}</div></section>`}).join('')}</div>`;
+}
+
+/* ---------- Towers: every tower in the cluster, filterable ---------- */
+let towerFilter='all';
+function vTowers(){
+  crumbs([['Towers']]);
+  const crit=T=>towerOpen(T.id).some(f=>sev(f)==='Critical'),rep=T=>cur().some(f=>f.tower===T.id&&f.repeat&&confirmed(f));
+  const list=TOWERS.filter(T=>towerFilter==='all'||(towerFilter==='crit'?crit(T):towerFilter==='rep'?rep(T):isOnb(T.id)));
+  main.innerHTML=head(`Latest · ${CV.label}`,'Towers','Open a tower to see its current defects next to every previous visit.',`<div class="seg" role="group" aria-label="Filter towers">${[['all',`All ${TOWERS.length}`],['crit','Critical open'],['rep','Has repeats'],['onb','Onboarded']].map(([k,l])=>`<button type="button" data-tf="${k}" class="${towerFilter===k?'on':''}">${l}</button>`).join('')}</div>`)+
+  `<section class="panel"><div class="panel-h"><span class="small muted tnum">${list.length} tower${list.length===1?'':'s'}</span></div>${list.length?towerTable(list,{line:true}):'<div class="empty">No towers match this filter.</div>'}</section>`;
+  main.querySelectorAll('[data-tf]').forEach(b=>b.onclick=()=>{towerFilter=b.dataset.tf;route()});
+}
+
 function vNotFound(){crumbs([['Not found']]);main.innerHTML=`<div class="empty"><h2>That page doesn't exist</h2><p style="margin-top:8px"><a href="#overview">Back to overview</a></p></div>`}
 
 /* ---------- router ---------- */
@@ -335,10 +357,10 @@ function route(){
   const rc=STATE.fb.filter(x=>x.kind!=='Confirmed').length;$('rlct').textContent=rc||'';$('rlct').hidden=!rc;
   $('footOnb').textContent=`${STATE.onb.length} tower${STATE.onb.length>1?'s':''} onboarded`;
   const h=(location.hash||'#overview').slice(1);
-  const pre=[['tower-',vTower,'overview'],['ticket-',vTicket,'tickets'],['line-',vLine,'overview'],['defect-',x=>vDefect(+x),'overview'],['results-',vResults,'results']];
+  const pre=[['tower-',vTower,'towers'],['ticket-',vTicket,'tickets'],['line-',vLine,'lines'],['defect-',x=>vDefect(+x),'overview'],['results-',vResults,'results']];
   const m=pre.find(([p])=>h.startsWith(p));
   if(m){setNav(m[2]);m[1](h.slice(m[0].length))}
-  else{const map={overview:vOverview,onboarding:vOnboarding,workflow:vWorkflow,results:()=>vResults('L2-3-5'),review:vReview,tickets:vTickets,config:vConfig,evals:vEvals,drift:vDrift,rl:vRL,analytics:vAnalytics};setNav(map[h]?h:'');(map[h]||vNotFound)()}
+  else{const map={overview:vOverview,lines:vLines,towers:vTowers,onboarding:vOnboarding,workflow:vWorkflow,results:()=>vResults('L2-3-5'),review:vReview,tickets:vTickets,config:vConfig,evals:vEvals,drift:vDrift,rl:vRL,analytics:vAnalytics};setNav(map[h]?h:'');(map[h]||vNotFound)()}
   bindRows();
   main.querySelectorAll('[data-open]').forEach(b=>b.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();openViewer(b.dataset.open,+(b.dataset.di||0))}));
   main.querySelectorAll('[data-big]').forEach(b=>b.onclick=()=>{$('modal').innerHTML=`<div class="mbox" style="grid-template-columns:1fr"><div class="mimg"><div class="stage"><img src="${img(+b.dataset.big)}" alt="Looking up from inside the tower base"></div><div class="zooms" style="justify-content:space-between;color:#CBD5E1;font-size:12.5px"><span>Looking up from inside the tower base at Halvad. Inner nut and bolt positions are not reachable from an orbit flown outside the structure.</span><button class="x" id="mx2">×</button></div></div></div>`;$('modal').hidden=false;$('mx2').onclick=()=>{$('modal').hidden=true}});
