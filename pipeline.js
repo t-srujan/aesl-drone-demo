@@ -238,7 +238,7 @@ const STAGE_API={
   async ingest(s,R){const inp=R.inputs;
     if(!inp.length)throw new Error('No media found for this tower. Add a video or images to retry.');
     for(const x of inp){x.status='Uploading';x.prog=0}upd(R,s.k);
-    await tick(R,s,350,5,(k,n)=>inp.forEach(x=>{x.prog=k/n;x.status=k===n?'Received':'Uploading'}));
+    await tick(R,s,2000,10,(k,n)=>inp.forEach(x=>{x.prog=k/n;x.status=k===n?'Received':'Uploading'}));
     for(const x of inp.filter(x=>x.file&&x.kind==='video')){const m=await videoMeta(x.file);Object.assign(x,m);chk(R)}
     return `${inp.length} input${inp.length>1?'s':''} received`},
   async extract(s,R){const out=[];R.frames=out;
@@ -246,14 +246,14 @@ const STAGE_API={
     R.inputs.filter(x=>x.kind==='image'&&x.file).forEach(x=>{const u=URL.createObjectURL(x.file);out.push({id:x.name,src:u,full:u,t:null,res:'Pass'})});
     for(const v of vids){const fr=await extractFrames(v.file,(k,n)=>{s.p=k/n*.6;upd(R,s.k,true)});chk(R);fr.forEach((f,i)=>out.push({id:`${v.name.replace(/\.[^.]+$/,'')} · ${String(i+1).padStart(3,'0')}`,src:f.src,full:f.src,t:f.t,res:`${f.w}×${f.h}`,vid:v.name}))}
     if(R.real&&R.repo){const ids=COMMON;
-      const per=Math.ceil(ids.length/10);for(let b=0;b<10;b++){await sleep(35);chk(R);ids.slice(b*per,(b+1)*per).forEach(c=>out.push({id:c.name.replace(/\.JPG$/,''),src:c.src,full:c.full,t:null,res:'4000×3000'}));s.p=.6+.4*(b+1)/10;upd(R,s.k,true)}}
-    else{await tick(R,s,200,2)}
+      const per=Math.ceil(ids.length/10);for(let b=0;b<10;b++){await sleep(180);chk(R);ids.slice(b*per,(b+1)*per).forEach(c=>out.push({id:c.name.replace(/\.JPG$/,''),src:c.src,full:c.full,t:null,res:'4000×3000'}));s.p=.6+.4*(b+1)/10;upd(R,s.k,true)}}
+    else{await tick(R,s,1800,10)}
     if(!out.length)throw new Error('No frames could be extracted. Check the video codec (MP4 / H.264) and retry.');
     return `${out.length} frames extracted`},
-  async quality(s,R){await tick(R,s,250,3);R.frames.forEach(f=>f.cls='Pass');return `${R.frames.length} frames checked`},
-  async detect(s,R){const st=R.det,fr=R.frames,N=12;for(let k=1;k<=N;k++){await sleep(70);chk(R);const to=Math.round(k/N*fr.length);for(let i=st.done;i<to;i++)fr[i].inferred=true;st.done=to;st.cur=fr[Math.max(0,to-1)];s.p=k/N;upd(R,s.k,true)}st.cur=null;return `${st.done} frames processed by 3 model families`},
-  async localize(s,R){await tick(R,s,350,4);R.dets=detsFor(R);return `${R.dets.reduce((a,f)=>a+f.dets.length,0)} detections · ${R.dets.length} categories`},
-  async report(s,R){await tick(R,s,350,4);return 'Report ready'}
+  async quality(s,R){await tick(R,s,2500,12);R.frames.forEach(f=>f.cls='Pass');return `${R.frames.length} frames checked`},
+  async detect(s,R){const st=R.det,fr=R.frames,N=40;for(let k=1;k<=N;k++){await sleep(125);chk(R);const to=Math.round(k/N*fr.length);for(let i=st.done;i<to;i++)fr[i].inferred=true;st.done=to;st.cur=fr[Math.max(0,to-1)];s.p=k/N;upd(R,s.k,true)}st.cur=null;return `${st.done} frames processed by 3 model families`},
+  async localize(s,R){await tick(R,s,3000,15);R.dets=detsFor(R);return `${R.dets.reduce((a,f)=>a+f.dets.length,0)} detections · ${R.dets.length} categories`},
+  async report(s,R){await tick(R,s,2000,10);return 'Report ready'}
 };
 function qc(f,i,used){const r=x=>rnd(i+1,x);
   f.q={blur:Math.round(140+r(1)*260),sharp:Math.round(70+r(2)*28),bright:Math.round(95+r(3)*90),obs:Math.round(r(4)*9),vis:Math.round(88+r(5)*12)};
